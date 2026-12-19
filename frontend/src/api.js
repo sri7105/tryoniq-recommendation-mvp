@@ -21,6 +21,8 @@ async function request(path, options = {}) {
 export const api = {
   health: () => request("/health"),
   palettes: () => request("/palettes"),
+  catalog: () => request("/catalog"),
+  weather: (city) => request(`/weather?city=${encodeURIComponent(city)}`),
   consent: (payload) =>
     request("/consent", {
       method: "POST",

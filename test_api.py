@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 import app as app_module
+from weather import Weather
 from database import create_db_engine
 from init_db import ensure_schema, seed_database_catalog
 from models import FeedbackEventORM, TastePreferenceORM, UserProfileORM
@@ -59,6 +60,20 @@ def test_health_palettes_and_catalog(client: TestClient):
     cat = client.get("/catalog", params={"category": "top"})
     assert cat.status_code == 200
     assert cat.json()["count"] == 10
+
+
+def test_optional_weather_filter(client: TestClient, monkeypatch):
+    monkeypatch.setattr(app_module, "get_city_weather", lambda city: Weather(city, 35, 0))
+    response = client.get("/weather", params={"city": "Palakkad"})
+    assert response.status_code == 200
+    assert response.json()["temperature_c"] == 35
+    ranked = client.post("/recommendations", json={
+        "target_category": "top", "filter_mode": "exact", "occasion": "casual",
+        "weather_city": "Palakkad",
+    })
+    assert ranked.status_code == 200
+    assert all(r["garment"]["fabric_weight_gsm"] is None or
+               r["garment"]["fabric_weight_gsm"] <= 220 for r in ranked.json())
 
 
 def test_consent_age_gate_and_full_user_flow_with_delete(client: TestClient):

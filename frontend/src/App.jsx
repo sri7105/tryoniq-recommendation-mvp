@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import TryOn360Modal from "./TryOn360Modal";
+import GarmentIllustration from "./GarmentIllustration";
 
 const STORAGE_KEY = "tryoniq_user_id";
 const CATEGORIES = ["top", "bottom", "dress", "outerwear"];
@@ -47,8 +48,22 @@ export default function App() {
   const [filterMode, setFilterMode] = useState("exact");
   const [targetCategory, setTargetCategory] = useState("top");
   const [occasion, setOccasion] = useState("casual");
+  const [weatherEnabled, setWeatherEnabled] = useState(false);
+  const [weatherCity, setWeatherCity] = useState("Palakkad");
+  const [weatherInfo, setWeatherInfo] = useState(null);
   const [recs, setRecs] = useState([]);
+  const [catalogItems, setCatalogItems] = useState([]);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogError, setCatalogError] = useState("");
   const [tryOnModal, setTryOnModal] = useState(null);
+
+  async function browseCatalog() {
+    if (catalogOpen) { setCatalogOpen(false); return; }
+    setCatalogOpen(true);
+    setCatalogError("");
+    try { setCatalogItems((await api.catalog()).items); }
+    catch (err) { setCatalogError(err.message); }
+  }
 
   useEffect(() => {
     api.health().then(setHealth).catch(() => {});
@@ -220,11 +235,16 @@ export default function App() {
     setBusy(true);
     try {
       const activeProf = overrideProfile || profile;
+      if (weatherEnabled) {
+        if (weatherCity.trim().length < 2) throw new Error("Enter a city in India.");
+        setWeatherInfo(await api.weather(weatherCity.trim()));
+      }
       const items = await api.recommendations({
         user_id: userId,
         target_category: targetCategory,
         filter_mode: filterMode,
         occasion: occasion || null,
+        weather_city: weatherEnabled ? weatherCity.trim() : null,
         use_palette: activeProf ? activeProf.skin.palette_enabled : paletteEnabled,
         use_body_shape: activeProf ? activeProf.body.body_shape_enabled : bodyShapeEnabled,
         use_face_shape: activeProf ? activeProf.face_shape.face_shape_enabled : faceShapeEnabled,
@@ -709,7 +729,30 @@ export default function App() {
               </label>
             </div>
 
+            <div className="btn-row">
+              <label className="checkbox-row">
+                <input type="checkbox" checked={weatherEnabled} onChange={(e) => {
+                  setWeatherEnabled(e.target.checked);
+                  setWeatherInfo(null);
+                }} />
+                <span>Filter by local weather</span>
+              </label>
+              {weatherEnabled && <label className="field">
+                City in India
+                <input value={weatherCity} maxLength={100} onChange={(e) => {
+                  setWeatherCity(e.target.value);
+                  setWeatherInfo(null);
+                }} />
+              </label>}
+            </div>
+            {weatherEnabled && <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>. Refresh recommendations to check conditions.
+              {weatherInfo && ` ${weatherInfo.location}: ${weatherInfo.temperature_c.toFixed(1)}°C, ${weatherInfo.precipitation_mm} mm precipitation.`}
+            </p>}
+
             <div className="btn-row" style={{ alignItems: "center" }}>
+              <button className="btn" onClick={browseCatalog}>
+                {catalogOpen ? "Close catalog" : "Browse garment catalog"}
+              </button>
               <button
                 className="btn primary"
                 onClick={() => fetchRecommendations()}
@@ -736,12 +779,27 @@ export default function App() {
             </div>
           </section>
 
+          {catalogOpen && <section className="card">
+            <h2>Garment catalog</h2>
+            <p className="muted">Demo illustrations show garment attributes and colors. Product photos appear when supplied by the catalog.</p>
+            {catalogError && <p role="alert">{catalogError}</p>}
+            <div className="rec-grid">
+              {catalogItems.map((g) => <article className="rec-card" key={g.id}>
+                {g.image_url ? <img className="catalog-photo" src={g.image_url} alt={g.name} /> : <GarmentIllustration garment={g} />}
+                <strong>{g.name}</strong>
+                <div className="muted">{g.category} · {g.silhouette} · {g.color_hex}</div>
+                <div className="muted">{g.occasions.join(", ")}</div>
+              </article>)}
+            </div>
+          </section>}
+
           <div className="rec-grid">
             {recs.map((item) => {
               const g = item.garment;
               const comps = Object.entries(item.components).filter(([, v]) => v !== null);
               return (
                 <article className="rec-card" key={g.id}>
+                  {g.image_url ? <img className="catalog-photo" src={g.image_url} alt={g.name} /> : <GarmentIllustration garment={g} />}
                   <div className="rec-header">
                     <div
                       className="rec-color"

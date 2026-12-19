@@ -81,6 +81,23 @@ Vite serves the demo at `http://localhost:5173` and proxies `/api/*` requests to
 
 ## API Overview
 
+### Optional local weather filter
+
+In the recommendations screen, enable **Filter by local weather**, enter a city
+in India, and refresh. The backend resolves the city through Open-Meteo and
+checks current modeled temperature and precipitation. `GET /weather?city=Palakkad`
+returns the resolved location and conditions. `POST /recommendations` accepts
+an optional `weather_city` field.
+
+The provisional filter excludes known fabric weights above 220 gsm at 30°C or
+above, and below 160 gsm at 18°C or below. Items with unknown fabric weight stay
+eligible. Precipitation is displayed for context and does not establish water
+resistance. These thresholds are configurable in `config.py` and are simple
+style heuristics. If the service is unavailable, disable the filter to continue.
+
+Weather data by [Open-Meteo](https://open-meteo.com/). Review its usage terms
+before commercial use.
+
 - `GET /health`: returns active database dialect, durability status, catalog
   count, and draft palette notice.
 - `GET /palettes`: returns draft four-season palettes (`SEASON_PALETTES`) and

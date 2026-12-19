@@ -402,3 +402,29 @@ select {
   transition: transform 0.18s ease, opacity 0.18s ease;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
 }
+
+.garment-illustration {
+  display: block;
+  width: 100%;
+  height: 160px;
+  background: var(--surface-alt);
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+
+.catalog-photo {
+  width: 100%;
+  height: 160px;
+  object-fit: contain;
+  background: var(--surface-alt);
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+
+.garment-seam {
+  fill: none;
+  stroke: #39434a;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

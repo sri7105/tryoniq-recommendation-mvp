@@ -40,6 +40,7 @@ from schemas import (
 from scoring import rank_garments
 from skin_analysis import analyze
 from vton_client import VtonConfigurationError, VtonUpstreamError, get_vton_provider, run_tryon
+from weather import CityNotFound, WeatherUnavailable, get_city_weather, weather_allows
 
 
 @asynccontextmanager
@@ -100,7 +101,22 @@ class RecommendationRequest(BaseModel):
     use_palette: bool | None = None
     use_body_shape: bool | None = None
     use_face_shape: bool | None = None
+    weather_city: str | None = Field(default=None, min_length=2, max_length=100)
     limit: int = Field(default=10, ge=1, le=50)
+
+
+def resolve_weather(city: str):
+    try:
+        return get_city_weather(city)
+    except CityNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except WeatherUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.get("/weather")
+def weather(city: str = Query(min_length=2, max_length=100)):
+    return resolve_weather(city)
 
 
 class TryOnRequest(BaseModel):
@@ -460,6 +476,9 @@ def recommendations(request: RecommendationRequest, db: Session = Depends(get_db
             face_shape_val = None
 
     catalog = [row.to_schema() for row in db.scalars(select(GarmentORM)).all()]
+    conditions = resolve_weather(request.weather_city) if request.weather_city else None
+    if conditions:
+        catalog = [g for g in catalog if weather_allows(g, conditions)]
     try:
         ranked = rank_garments(
             catalog,
@@ -474,6 +493,13 @@ def recommendations(request: RecommendationRequest, db: Session = Depends(get_db
         )
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+
+    if conditions:
+        for result in ranked:
+            result.explanation.append(
+                f"Weather filter applied for {conditions.location} ({conditions.temperature_c:.1f}°C); "
+                + ("fabric weight unknown" if result.garment.fabric_weight_gsm is None else "fabric weight checked")
+            )
 
     return [r.model_dump(mode="json") for r in ranked]
 

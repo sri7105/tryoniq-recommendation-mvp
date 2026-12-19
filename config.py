@@ -44,6 +44,13 @@ BODY_FIT_DEFAULT = 0.65
 FACE_NECKLINE_DEFAULT = 0.65
 FIT_FEEDBACK_SCALE = 0.25
 
+# Optional weather filtering. Fabric weight is a rough proxy for warmth.
+WEATHER_HOT_C = 30.0
+WEATHER_COOL_C = 18.0
+WEATHER_HOT_MAX_GSM = 220
+WEATHER_COOL_MIN_GSM = 160
+WEATHER_TIMEOUT_SECONDS = 5.0
+
 BODY_TYPE_SILHOUETTE_SCORES = {
     "Hourglass": {"wrap": 0.95, "fitted": 0.90, "a_line": 0.85, "flared": 0.80, "structured": 0.80, "straight": 0.70, "relaxed": 0.60},
     "Pear": {"a_line": 0.95, "flared": 0.90, "wrap": 0.85, "structured": 0.80, "straight": 0.75, "relaxed": 0.70, "fitted": 0.65},
