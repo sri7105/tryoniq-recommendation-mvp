@@ -1,0 +1,12 @@
+mediapipe==0.10.21
+opencv-python-headless==4.10.0.84
+numpy<2
+scikit-image==0.25.2
+pydantic==2.14.4
+fastapi==0.168.1
+uvicorn==0.58.0
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+python-multipart==0.0.35
+pytest==9.2.0
+httpx==0.29.0

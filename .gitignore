@@ -1,0 +1,23 @@
+# Python / venv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local databases & env
+*.db
+*.sqlite
+*.sqlite3
+.env
+
+# Calibration / test photos & reports
+calibration_report.csv
+*.jpg
+*.jpeg
+*.png
+*.webp
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+.vite/
