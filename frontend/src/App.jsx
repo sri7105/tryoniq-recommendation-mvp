@@ -275,10 +275,10 @@ export default function App() {
     }
   }
 
-  async function openTryOn(garmentId) {
+  async function openTryOn(garmentId, options = {}) {
     setError("");
     try {
-      const res = await api.tryOn(garmentId, userId);
+      const res = await api.tryOn(garmentId, userId, options);
       setTryOnModal(res);
     } catch (err) {
       setError(err.message);
@@ -821,7 +821,13 @@ export default function App() {
         </>
       )}
 
-      <TryOn360Modal data={tryOnModal} onClose={() => setTryOnModal(null)} />
+      <TryOn360Modal
+        data={tryOnModal}
+        onRenderWithPhoto={(garmentId, personImageBase64) =>
+          openTryOn(garmentId, { personImageBase64 })
+        }
+        onClose={() => setTryOnModal(null)}
+      />
     </div>
   );
 }

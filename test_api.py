@@ -253,9 +253,11 @@ def test_vton360_adapter_configuration_and_mocked_upstream(client: TestClient, m
 
     # Mocked upstream VTON360 HTTP worker returning 4 angle frames
     monkeypatch.setenv("VTON360_API_URL", "http://vton360.local")
+    monkeypatch.setenv("VTON360_API_KEY", "test-secret-token")
 
     def fake_handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/tryon"
+        assert request.headers.get("Authorization") == "Bearer test-secret-token"
         return httpx.Response(
             200,
             json={

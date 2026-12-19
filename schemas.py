@@ -137,6 +137,7 @@ class GarmentCreate(StrictSchema):
     sleeve_type: SleeveType = SleeveType.NOT_APPLICABLE
     fabric_weight_gsm: int | None = Field(default=None, ge=30, le=1000)
     occasions: set[Occasion] = Field(min_length=1)
+    image_url: str | None = Field(default=None, max_length=500)
     active: bool = True
 
     @field_validator("color_hex")

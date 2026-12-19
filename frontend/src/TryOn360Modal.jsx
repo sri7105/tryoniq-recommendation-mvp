@@ -15,16 +15,34 @@ function angleLabel(deg) {
   return ANGLE_LABELS[deg] || `${deg}°`;
 }
 
-export default function TryOn360Modal({ data, onClose }) {
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const idx = result.indexOf(",");
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error("Could not read selected photo."));
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function TryOn360Modal({ data, onRenderWithPhoto, onClose }) {
   const angles = data?.angles_deg?.length ? data.angles_deg : [0, 45, 90, 135, 180, 225, 270, 315];
   const frames = data?.frames_360 || [];
   const [frameIdx, setFrameIdx] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
+  const [personBase64, setPersonBase64] = useState("");
+  const [vtonConsent, setVtonConsent] = useState(false);
+  const [rendering, setRendering] = useState(false);
+  const [localError, setLocalError] = useState("");
   const dragStartX = useRef(null);
 
   useEffect(() => {
     setFrameIdx(0);
     setAutoRotate(false);
+    setLocalError("");
   }, [data?.garment_id]);
 
   useEffect(() => {
@@ -41,7 +59,6 @@ export default function TryOn360Modal({ data, onClose }) {
   const activeFrameUrl = frames[frameIdx] || null;
   const isMock = data.status === "mock" || !activeFrameUrl;
 
-  // Perspective scale simulates a 360-degree garment turntable in mock preview mode.
   const rad = (currentDeg * Math.PI) / 180;
   const widthScale = Math.max(0.32, Math.abs(Math.cos(rad)));
   const isBackView = currentDeg > 90 && currentDeg < 270;
@@ -67,6 +84,38 @@ export default function TryOn360Modal({ data, onClose }) {
     dragStartX.current = null;
   }
 
+  async function handleFileSelect(e) {
+    const file = e.target.files?.[0];
+    setLocalError("");
+    if (!file) {
+      setPersonBase64("");
+      return;
+    }
+    try {
+      const b64 = await fileToBase64(file);
+      setPersonBase64(b64);
+    } catch (err) {
+      setLocalError(err.message);
+    }
+  }
+
+  async function handleRender() {
+    if (!onRenderWithPhoto) return;
+    setLocalError("");
+    if (personBase64 && !vtonConsent) {
+      setLocalError("Please confirm consent to send your photo to the VTON360 service.");
+      return;
+    }
+    setRendering(true);
+    try {
+      await onRenderWithPhoto(data.garment_id, personBase64 || null);
+    } catch (err) {
+      setLocalError(err.message);
+    } finally {
+      setRendering(false);
+    }
+  }
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
@@ -78,9 +127,7 @@ export default function TryOn360Modal({ data, onClose }) {
               {data.category} · {data.silhouette} · {data.color_hex}
             </div>
           </div>
-          <span className="score-pill">
-            {isMock ? "Mock 360°" : "VTON360"}
-          </span>
+          <span className="score-pill">{isMock ? "Mock 360°" : "VTON360"}</span>
         </div>
 
         <div
@@ -107,9 +154,7 @@ export default function TryOn360Modal({ data, onClose }) {
                   opacity: isBackView ? 0.85 : 1,
                 }}
               >
-                <span className="mock-garment-label">
-                  {isBackView ? "BACK" : "FRONT"}
-                </span>
+                <span className="mock-garment-label">{isBackView ? "BACK" : "FRONT"}</span>
               </div>
               <div className="muted" style={{ marginTop: 10 }}>
                 Drag or scrub to inspect {angles.length}-angle 360° layout (mock preview)
@@ -147,9 +192,40 @@ export default function TryOn360Modal({ data, onClose }) {
           Angle: <strong>{currentDeg}°</strong> ({angleLabel(currentDeg)})
         </div>
 
+        <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+          <label className="field">
+            Optional full-body photo for VTON360 GPU worker (in memory only)
+            <input type="file" accept="image/*" onChange={handleFileSelect} disabled={rendering} />
+          </label>
+          {personBase64 && (
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={vtonConsent}
+                onChange={(e) => setVtonConsent(e.target.checked)}
+              />
+              <span>
+                I consent to forwarding this photo in memory to the configured VTON360 GPU
+                inference service for 360° rendering.
+              </span>
+            </label>
+          )}
+        </div>
+
+        {localError && <div className="alert error">{localError}</div>}
         <div className="notice">{data.message}</div>
 
         <div className="btn-row">
+          {onRenderWithPhoto && (
+            <button
+              className="btn"
+              type="button"
+              onClick={handleRender}
+              disabled={rendering}
+            >
+              {rendering ? "Rendering..." : "Render 360° Try-On"}
+            </button>
+          )}
           <button className="btn primary" type="button" onClick={onClose}>
             Close
           </button>

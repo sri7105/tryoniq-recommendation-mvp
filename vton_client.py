@@ -76,19 +76,22 @@ def run_tryon(
         del raw
 
     timeout_s = float(os.getenv("VTON360_TIMEOUT_SECONDS") or "30")
+    api_key = (os.getenv("VTON360_API_KEY") or "").strip()
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     payload = {
         "garment_id": str(garment.id),
         "sku": garment.sku,
         "category": garment.category.value,
         "color_hex": garment.color_hex,
         "silhouette": garment.silhouette.value,
+        "garment_image_url": garment.image_url,
         "user_id": str(user_id) if user_id else None,
         "angles_deg": angles_deg,
         "person_image_base64": person_image_base64,
     }
     try:
         with httpx.Client(timeout=timeout_s, trust_env=False) as client:
-            resp = client.post(f"{base_url}/tryon", json=payload)
+            resp = client.post(f"{base_url}/tryon", json=payload, headers=headers)
             resp.raise_for_status()
             data = resp.json()
     except httpx.HTTPError as exc:

@@ -45,6 +45,7 @@ class GarmentORM(Base):
     sleeve_type: Mapped[str] = mapped_column(String(32), nullable=False)
     fabric_weight_gsm: Mapped[int | None] = mapped_column(Integer, nullable=True)
     occasions: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     source: Mapped[str] = mapped_column(String(64), nullable=False, default="curated_demo")
     attribute_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -64,6 +65,7 @@ class GarmentORM(Base):
                 "sleeve_type": self.sleeve_type,
                 "fabric_weight_gsm": self.fabric_weight_gsm,
                 "occasions": set(self.occasions or []),
+                "image_url": self.image_url,
                 "active": self.active,
                 "created_at": self.created_at,
             }

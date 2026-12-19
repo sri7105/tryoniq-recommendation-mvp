@@ -1,5 +1,5 @@
 """Database schema creation and idempotent catalog seeding."""
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -9,8 +9,15 @@ from models import Base, GarmentORM
 
 
 def ensure_schema(target_engine: Engine | None = None) -> None:
-    """Create all database tables if they do not exist."""
-    Base.metadata.create_all(bind=target_engine or engine)
+    """Create all database tables if they do not exist and apply additive MVP columns."""
+    eng = target_engine or engine
+    Base.metadata.create_all(bind=eng)
+    inspector = inspect(eng)
+    if "garments" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("garments")}
+        if "image_url" not in cols:
+            with eng.begin() as conn:
+                conn.execute(text("ALTER TABLE garments ADD COLUMN image_url VARCHAR(500)"))
 
 
 def seed_database_catalog(db: Session, source: str = "curated_demo") -> int:

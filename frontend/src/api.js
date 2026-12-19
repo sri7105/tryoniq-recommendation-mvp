@@ -63,11 +63,16 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }),
-  tryOn: (garmentId, userId) =>
+  tryOn: (garmentId, userId, options = {}) =>
     request("/tryon", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ garment_id: garmentId, user_id: userId || null }),
+      body: JSON.stringify({
+        garment_id: garmentId,
+        user_id: userId || null,
+        person_image_base64: options.personImageBase64 || null,
+        angles: options.angles || 8,
+      }),
     }),
   deleteMe: (userId) =>
     request(`/me/${userId}`, {
