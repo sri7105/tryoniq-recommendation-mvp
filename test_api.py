@@ -189,11 +189,15 @@ def test_consent_age_gate_and_full_user_flow_with_delete(client: TestClient):
     assert f"color:{top_item['garment']['color_hex']}" in taste_vec
     assert f"body_fit:{top_item['garment']['silhouette']}" in taste_vec
 
-    # Mock try-on
+    # Mock 360 try-on
     tryon_res = client.post("/tryon", json={"garment_id": garment_id, "user_id": user_id})
     assert tryon_res.status_code == 200
-    assert tryon_res.json()["status"] == "mock"
-    assert tryon_res.json()["image_url"] is None
+    tryon_body = tryon_res.json()
+    assert tryon_body["status"] == "mock"
+    assert tryon_body["provider"] == "mock"
+    assert tryon_body["image_url"] is None
+    assert tryon_body["frames_360"] == []
+    assert tryon_body["angles_deg"] == [0, 45, 90, 135, 180, 225, 270, 315]
 
     # DELETE /me/{user_id} deletes profile, taste preferences, and feedback events
     del_res = client.delete(f"/me/{user_id}")
@@ -232,3 +236,52 @@ def test_delete_me_query_alias_and_zero_signal_422(client: TestClient):
     assert del_res.status_code == 200
     assert del_res.json()["deleted"] is True
     assert client.delete("/me", params={"user_id": str(uuid4())}).json()["deleted"] is False
+
+
+def test_vton360_adapter_configuration_and_mocked_upstream(client: TestClient, monkeypatch):
+    import httpx
+    import vton_client
+
+    cat = client.get("/catalog").json()
+    garment_id = cat["items"][0]["id"]
+
+    # Missing VTON360_API_URL -> 503
+    monkeypatch.setenv("VTON_PROVIDER", "vton360")
+    monkeypatch.delenv("VTON360_API_URL", raising=False)
+    res_missing = client.post("/tryon", json={"garment_id": garment_id})
+    assert res_missing.status_code == 503
+
+    # Mocked upstream VTON360 HTTP worker returning 4 angle frames
+    monkeypatch.setenv("VTON360_API_URL", "http://vton360.local")
+
+    def fake_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/tryon"
+        return httpx.Response(
+            200,
+            json={
+                "status": "ready",
+                "frames_360": [
+                    "https://cdn.example/0.png",
+                    "https://cdn.example/90.png",
+                    "https://cdn.example/180.png",
+                    "https://cdn.example/270.png",
+                ],
+                "angles_deg": [0, 90, 180, 270],
+            },
+        )
+
+    transport = httpx.MockTransport(fake_handler)
+    orig_client = vton_client.httpx.Client
+    monkeypatch.setattr(
+        vton_client.httpx,
+        "Client",
+        lambda **kwargs: orig_client(transport=transport, **{k: v for k, v in kwargs.items() if k != "transport"}),
+    )
+
+    res_live = client.post("/tryon", json={"garment_id": garment_id, "angles": 4})
+    assert res_live.status_code == 200
+    body = res_live.json()
+    assert body["status"] == "ready"
+    assert body["provider"] == "vton360"
+    assert body["image_url"] == "https://cdn.example/0.png"
+    assert len(body["frames_360"]) == 4

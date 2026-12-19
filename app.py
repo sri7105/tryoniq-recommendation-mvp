@@ -39,6 +39,7 @@ from schemas import (
 )
 from scoring import rank_garments
 from skin_analysis import analyze
+from vton_client import VtonConfigurationError, VtonUpstreamError, get_vton_provider, run_tryon
 
 
 @asynccontextmanager
@@ -105,6 +106,8 @@ class RecommendationRequest(BaseModel):
 class TryOnRequest(BaseModel):
     garment_id: UUID
     user_id: UUID | None = None
+    person_image_base64: str | None = None
+    angles: int = Field(default=8, ge=4, le=36)
 
 
 def _load_taste_vector(db: Session, user_id: UUID) -> dict[str, float]:
@@ -188,6 +191,7 @@ def health(db: Session = Depends(get_db)):
         "database_dialect": db.bind.dialect.name if db.bind is not None else "unknown",
         "durable": True,
         "catalog_count": int(catalog_count),
+        "vton_provider": get_vton_provider(),
         "palette_notice": PALETTE_REVIEW_NOTICE,
     }
 
@@ -539,12 +543,16 @@ def tryon(request: TryOnRequest, db: Session = Depends(get_db)):
     if garment_orm is None:
         raise HTTPException(404, "Unknown garment")
     garment = garment_orm.to_schema()
-    return {
-        "status": "mock",
-        "garment_id": str(garment.id),
-        "garment_name": garment.name,
-        "category": garment.category.value,
-        "color_hex": garment.color_hex,
-        "image_url": None,
-        "message": "VTON is mocked behind an interface for the MVP; no try-on image was generated.",
-    }
+    try:
+        return run_tryon(
+            garment,
+            user_id=request.user_id,
+            person_image_base64=request.person_image_base64,
+            angles=request.angles,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except VtonConfigurationError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except VtonUpstreamError as exc:
+        raise HTTPException(502, str(exc)) from exc

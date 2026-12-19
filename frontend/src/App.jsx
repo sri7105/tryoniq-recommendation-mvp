@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import TryOn360Modal from "./TryOn360Modal";
 
 const STORAGE_KEY = "tryoniq_user_id";
 const CATEGORIES = ["top", "bottom", "dress", "outerwear"];
@@ -804,7 +805,7 @@ export default function App() {
                       onClick={() => openTryOn(g.id)}
                       disabled={busy}
                     >
-                      Try on (Mock)
+                      360° Try-On ({health?.vton_provider === "vton360" ? "Live" : "Mock"})
                     </button>
                   </div>
                 </article>
@@ -820,28 +821,7 @@ export default function App() {
         </>
       )}
 
-      {tryOnModal && (
-        <div className="modal-backdrop" onClick={() => setTryOnModal(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Mock Virtual Try-On</h3>
-            <div className="rec-header" style={{ marginBottom: 12 }}>
-              <div className="rec-color" style={{ background: tryOnModal.color_hex }} />
-              <div>
-                <strong>{tryOnModal.garment_name}</strong>
-                <div className="muted">
-                  {tryOnModal.category} · {tryOnModal.color_hex}
-                </div>
-              </div>
-            </div>
-            <div className="notice">{tryOnModal.message}</div>
-            <div className="btn-row">
-              <button className="btn primary" onClick={() => setTryOnModal(null)}>
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <TryOn360Modal data={tryOnModal} onClose={() => setTryOnModal(null)} />
     </div>
   );
 }
