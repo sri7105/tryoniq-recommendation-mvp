@@ -28,12 +28,32 @@ function fileToBase64(file) {
   });
 }
 
+function overlayStyleForCategory(category, colorHex, widthScale, isBackView) {
+  const base = {
+    background: colorHex,
+    opacity: isBackView ? 0.68 : 0.78,
+    transform: `translateX(-50%) scaleX(${widthScale})`,
+  };
+  if (category === "bottom") {
+    return { ...base, top: "48%", height: "38%", width: "36%", borderRadius: "8px 8px 14px 14px" };
+  }
+  if (category === "dress") {
+    return { ...base, top: "22%", height: "62%", width: "40%", borderRadius: "16px 16px 26px 26px" };
+  }
+  if (category === "outerwear") {
+    return { ...base, top: "20%", height: "40%", width: "44%", borderRadius: "18px 18px 10px 10px" };
+  }
+  // top
+  return { ...base, top: "22%", height: "32%", width: "38%", borderRadius: "16px 16px 8px 8px" };
+}
+
 export default function TryOn360Modal({ data, onRenderWithPhoto, onClose }) {
   const angles = data?.angles_deg?.length ? data.angles_deg : [0, 45, 90, 135, 180, 225, 270, 315];
   const frames = data?.frames_360 || [];
   const [frameIdx, setFrameIdx] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
   const [personBase64, setPersonBase64] = useState("");
+  const [personPreviewUrl, setPersonPreviewUrl] = useState("");
   const [vtonConsent, setVtonConsent] = useState(false);
   const [rendering, setRendering] = useState(false);
   const [localError, setLocalError] = useState("");
@@ -44,6 +64,12 @@ export default function TryOn360Modal({ data, onRenderWithPhoto, onClose }) {
     setAutoRotate(false);
     setLocalError("");
   }, [data?.garment_id]);
+
+  useEffect(() => {
+    return () => {
+      if (personPreviewUrl) URL.revokeObjectURL(personPreviewUrl);
+    };
+  }, [personPreviewUrl]);
 
   useEffect(() => {
     if (!autoRotate) return undefined;
@@ -87,10 +113,13 @@ export default function TryOn360Modal({ data, onRenderWithPhoto, onClose }) {
   async function handleFileSelect(e) {
     const file = e.target.files?.[0];
     setLocalError("");
+    if (personPreviewUrl) URL.revokeObjectURL(personPreviewUrl);
     if (!file) {
       setPersonBase64("");
+      setPersonPreviewUrl("");
       return;
     }
+    setPersonPreviewUrl(URL.createObjectURL(file));
     try {
       const b64 = await fileToBase64(file);
       setPersonBase64(b64);
@@ -144,6 +173,31 @@ export default function TryOn360Modal({ data, onRenderWithPhoto, onClose }) {
               alt={`${data.garment_name} at ${currentDeg} degrees`}
               className="turntable-img"
             />
+          ) : personPreviewUrl ? (
+            <div className="turntable-overlay-wrap">
+              <img
+                src={personPreviewUrl}
+                alt="Uploaded local preview"
+                className="turntable-person-img"
+                style={{ transform: `scaleX(${isBackView ? -1 : 1})` }}
+              />
+              <div
+                className="mock-garment-overlay"
+                style={overlayStyleForCategory(
+                  data.category,
+                  data.color_hex,
+                  widthScale,
+                  isBackView
+                )}
+              >
+                <span className="mock-garment-label">
+                  {data.category.toUpperCase()} · {currentDeg}°
+                </span>
+              </div>
+              <div className="muted" style={{ marginTop: 8 }}>
+                Mock 360° overlay preview on your local photo (not real VTON360 synthesis)
+              </div>
+            </div>
           ) : (
             <div className="turntable-mock">
               <div
@@ -194,7 +248,7 @@ export default function TryOn360Modal({ data, onRenderWithPhoto, onClose }) {
 
         <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
           <label className="field">
-            Optional full-body photo for VTON360 GPU worker (in memory only)
+            Full-body photo (local 360° mock overlay; sent to VTON360 GPU worker when configured)
             <input type="file" accept="image/*" onChange={handleFileSelect} disabled={rendering} />
           </label>
           {personBase64 && (
