@@ -46,6 +46,9 @@ class GarmentORM(Base):
     fabric_weight_gsm: Mapped[int | None] = mapped_column(Integer, nullable=True)
     occasions: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    product_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    brand: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    price_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     source: Mapped[str] = mapped_column(String(64), nullable=False, default="curated_demo")
     attribute_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -66,6 +69,9 @@ class GarmentORM(Base):
                 "fabric_weight_gsm": self.fabric_weight_gsm,
                 "occasions": set(self.occasions or []),
                 "image_url": self.image_url,
+                "product_url": self.product_url,
+                "brand": self.brand,
+                "price_inr": self.price_inr,
                 "active": self.active,
                 "created_at": self.created_at,
             }

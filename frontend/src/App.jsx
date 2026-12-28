@@ -818,6 +818,8 @@ export default function App() {
                   <div className="muted">
                     SKU: {g.sku} · Sleeve: {g.sleeve_type.replace("_", " ")}
                     {g.fabric_weight_gsm ? ` · ${g.fabric_weight_gsm} gsm` : ""}
+                    {g.brand ? ` · ${g.brand}` : ""}
+                    {g.price_inr != null ? ` · ₹${g.price_inr}` : ""}
                   </div>
 
                   <div className="badges">
@@ -835,6 +837,46 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+
+                  {item.store_links && (
+                    <div className="store-links">
+                      <span className="muted">Shop similar:</span>
+                      {item.store_links.direct && (
+                        <a
+                          className="store-chip primary"
+                          href={item.store_links.direct}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Buy on Store ↗
+                        </a>
+                      )}
+                      <a
+                        className="store-chip"
+                        href={item.store_links.myntra}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Myntra ↗
+                      </a>
+                      <a
+                        className="store-chip"
+                        href={item.store_links.ajio}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Ajio ↗
+                      </a>
+                      <a
+                        className="store-chip"
+                        href={item.store_links.flipkart}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Flipkart ↗
+                      </a>
+                    </div>
+                  )}
 
                   <div className="btn-row" style={{ marginTop: "auto" }}>
                     <button

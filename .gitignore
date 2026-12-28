@@ -22,3 +22,6 @@ calibration_report.csv
 frontend/node_modules/
 frontend/dist/
 .vite/
+
+# Local helper binaries
+yt-dlp/

@@ -14,6 +14,7 @@ from schemas import (
     categories_compatible,
 )
 from skin_analysis import color_score
+from store_links import build_store_links
 
 
 def compute_body_fit_score(
@@ -156,6 +157,7 @@ def rank_garments(
                 score=round(score, 4),
                 components=ScoreComponents(**parts),
                 explanation=reasons,
+                store_links=build_store_links(g),
             )
         )
 

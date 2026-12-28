@@ -172,3 +172,18 @@ def test_weight_renormalization_and_determinism():
     assert occ_only
     assert all(x.score == 1.0 for x in occ_only)
     assert all(len(x.explanation) == 1 for x in occ_only)
+
+
+def test_store_links_generation_with_and_without_direct_url():
+    from store_links import build_store_links
+
+    garment = seed_catalog()[0]
+    links = build_store_links(garment)
+    assert links["myntra"].startswith("https://www.myntra.com/")
+    assert "ajio.com/search" in links["ajio"]
+    assert "flipkart.com/search" in links["flipkart"]
+    assert "direct" not in links
+
+    with_direct = garment.model_copy(update={"product_url": "https://store.example/item/1"})
+    links2 = build_store_links(with_direct)
+    assert links2["direct"] == "https://store.example/item/1"

@@ -15,9 +15,17 @@ def ensure_schema(target_engine: Engine | None = None) -> None:
     inspector = inspect(eng)
     if "garments" in inspector.get_table_names():
         cols = {c["name"] for c in inspector.get_columns("garments")}
-        if "image_url" not in cols:
+        additive = {
+            "image_url": "VARCHAR(500)",
+            "product_url": "VARCHAR(500)",
+            "brand": "VARCHAR(80)",
+            "price_inr": "INTEGER",
+        }
+        missing = [(col, col_type) for col, col_type in additive.items() if col not in cols]
+        if missing:
             with eng.begin() as conn:
-                conn.execute(text("ALTER TABLE garments ADD COLUMN image_url VARCHAR(500)"))
+                for col, col_type in missing:
+                    conn.execute(text(f"ALTER TABLE garments ADD COLUMN {col} {col_type}"))
 
 
 def seed_database_catalog(db: Session, source: str = "curated_demo") -> int:

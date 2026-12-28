@@ -138,6 +138,9 @@ class GarmentCreate(StrictSchema):
     fabric_weight_gsm: int | None = Field(default=None, ge=30, le=1000)
     occasions: set[Occasion] = Field(min_length=1)
     image_url: str | None = Field(default=None, max_length=500)
+    product_url: str | None = Field(default=None, max_length=500)
+    brand: str | None = Field(default=None, max_length=80)
+    price_inr: int | None = Field(default=None, ge=0)
     active: bool = True
 
     @field_validator("color_hex")
@@ -264,6 +267,7 @@ class RecommendationResult(StrictSchema):
     score: float = Field(ge=0, le=1)
     components: ScoreComponents
     explanation: list[str] = Field(default_factory=list)
+    store_links: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def needs_a_contributing_component(self):

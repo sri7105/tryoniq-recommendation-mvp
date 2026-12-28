@@ -163,6 +163,8 @@ def test_consent_age_gate_and_full_user_flow_with_delete(client: TestClient):
     assert top_item["components"]["body_fit"] is not None
     assert top_item["components"]["face_neckline"] is not None
     assert top_item["components"]["occasion"] == 1.0
+    assert top_item["store_links"]["myntra"].startswith("https://www.myntra.com/")
+    assert "ajio.com/search" in top_item["store_links"]["ajio"]
 
     # Turn off palette and body shape suggestions -> only occasion + face_neckline contribute
     toggle_res = client.patch(
