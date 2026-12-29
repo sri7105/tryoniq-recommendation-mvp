@@ -136,6 +136,7 @@ class GarmentCreate(StrictSchema):
     neckline: Neckline = Neckline.NOT_APPLICABLE
     sleeve_type: SleeveType = SleeveType.NOT_APPLICABLE
     fabric_weight_gsm: int | None = Field(default=None, ge=30, le=1000)
+    weather_season: str | None = Field(default=None, max_length=32)
     occasions: set[Occasion] = Field(min_length=1)
     image_url: str | None = Field(default=None, max_length=500)
     product_url: str | None = Field(default=None, max_length=500)

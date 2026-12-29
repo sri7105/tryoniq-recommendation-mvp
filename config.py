@@ -2,7 +2,8 @@
 
 # ---- Quality gate ----
 MIN_FACE_WIDTH_FRAC = 0.20     # face must be >= 20% of image width
-MIN_BLUR_VAR = 60.0            # provisional; recalibrate after resizing face to 256px
+MIN_BLUR_VAR = 10.0            # hard reject only on severe blur (256px face crop)
+WARN_BLUR_VAR = 60.0           # warn & lower confidence below this on 256px face crop
 BLUR_CROP_WIDTH = 256
 BRIGHT_RANGE = (70, 215)       # deprecated; exposure now assessed from sampled skin pixels
 MAX_YAW_RATIO = 0.25           # nose offset from face centre / face width

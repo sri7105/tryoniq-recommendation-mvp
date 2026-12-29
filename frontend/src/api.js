@@ -21,6 +21,12 @@ async function request(path, options = {}) {
 export const api = {
   health: () => request("/health"),
   palettes: () => request("/palettes"),
+  importMyntraCsv: (stylesFile, imagesFile = null) => {
+    const form = new FormData();
+    form.append("styles_csv", stylesFile);
+    if (imagesFile) form.append("images_csv", imagesFile);
+    return request("/catalog/import-myntra-csv", { method: "POST", body: form });
+  },
   catalog: () => request("/catalog"),
   weather: (city) => request(`/weather?city=${encodeURIComponent(city)}`),
   consent: (payload) =>

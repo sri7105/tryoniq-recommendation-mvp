@@ -189,9 +189,9 @@ export default function App() {
     setBusy(true);
     try {
       const payload = {
-        chest_cm: chestCm === "" ? null : Number(chestCm),
-        waist_cm: waistCm === "" ? null : Number(waistCm),
-        hips_cm: hipsCm === "" ? null : Number(hipsCm),
+        chest_cm: chestCm === "" ? 92 : Number(chestCm),
+        waist_cm: waistCm === "" ? 72 : Number(waistCm),
+        hips_cm: hipsCm === "" ? 96 : Number(hipsCm),
       };
       const res = await api.bodyType(userId, payload);
       setBodyResult(res);
@@ -456,6 +456,16 @@ export default function App() {
                     <div className="alert warn">
                       <strong>Detection failed:</strong> {skinResult.errors.join(" ")} Use manual
                       selection on the right.
+                      {skinResult.diagnostics && (
+                        <div className="muted" style={{ marginTop: 4 }}>
+                          Metrics: blur={skinResult.diagnostics.blur_var}, face_width=
+                          {skinResult.diagnostics.face_width_frac}, yaw=
+                          {skinResult.diagnostics.yaw_ratio}
+                          {skinResult.diagnostics.patches_kept !== undefined
+                            ? `, patches=${skinResult.diagnostics.patches_kept}`
+                            : ""}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="alert ok">
@@ -467,6 +477,13 @@ export default function App() {
                         Top candidates:{" "}
                         {skinResult.seasons.map(([s, w]) => `${s} (${w})`).join(", ")}
                       </div>
+                      {skinResult.face_shape && (
+                        <div>
+                          Face shape suggestion: <strong>{skinResult.face_shape}</strong>{" "}
+                          (L/W {skinResult.face_ratios?.length_to_width}, Jaw/Forehead{" "}
+                          {skinResult.face_ratios?.jaw_to_forehead})
+                        </div>
+                      )}
                     </div>
                   )}
                   {skinResult.warnings?.length > 0 && (
@@ -589,7 +606,15 @@ export default function App() {
 
           <div className="grid-3">
             <label className="field">
-              Chest (cm)
+              Chest: {chestCm || 92} cm
+              <input
+                type="range"
+                min={65}
+                max={145}
+                value={chestCm || 92}
+                onChange={(e) => setChestCm(e.target.value)}
+                disabled={!bodyShapeEnabled}
+              />
               <input
                 type="number"
                 value={chestCm}
@@ -599,7 +624,15 @@ export default function App() {
               />
             </label>
             <label className="field">
-              Waist (cm)
+              Waist: {waistCm || 72} cm
+              <input
+                type="range"
+                min={50}
+                max={130}
+                value={waistCm || 72}
+                onChange={(e) => setWaistCm(e.target.value)}
+                disabled={!bodyShapeEnabled}
+              />
               <input
                 type="number"
                 value={waistCm}
@@ -609,7 +642,15 @@ export default function App() {
               />
             </label>
             <label className="field">
-              Hips (cm)
+              Hips: {hipsCm || 96} cm
+              <input
+                type="range"
+                min={70}
+                max={155}
+                value={hipsCm || 96}
+                onChange={(e) => setHipsCm(e.target.value)}
+                disabled={!bodyShapeEnabled}
+              />
               <input
                 type="number"
                 value={hipsCm}
@@ -624,7 +665,12 @@ export default function App() {
             <button
               className="btn"
               type="button"
-              onClick={estimateBodyType}
+              onClick={() => {
+                if (!chestCm) setChestCm("92");
+                if (!waistCm) setWaistCm("72");
+                if (!hipsCm) setHipsCm("96");
+                estimateBodyType();
+              }}
               disabled={busy || !bodyShapeEnabled}
             >
               Compute Provisional Shape
@@ -674,7 +720,10 @@ export default function App() {
                 >
                   {FACE_SHAPES.map((f) => (
                     <option key={f} value={f}>
-                      {f || "None"}
+                      {f ||
+                        (profile?.face_shape?.face_shape
+                          ? `Auto (from photo: ${profile.face_shape.face_shape})`
+                          : "None")}
                     </option>
                   ))}
                 </select>
@@ -760,6 +809,33 @@ export default function App() {
               >
                 Refresh Recommendations
               </button>
+              <label className="btn" style={{ cursor: "pointer" }}>
+                Import Myntra styles.csv
+                <input
+                  type="file"
+                  accept=".csv"
+                  style={{ display: "none" }}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setError("");
+                    setStatusMsg("");
+                    setBusy(true);
+                    try {
+                      const res = await api.importMyntraCsv(file);
+                      setStatusMsg(
+                        `Imported ${res.report.loaded_count} items from ${file.name} (${res.db.inserted} new, ${res.db.updated} updated).`
+                      );
+                      await fetchRecommendations();
+                    } catch (err) {
+                      setError(err.message);
+                    } finally {
+                      setBusy(false);
+                      e.target.value = "";
+                    }
+                  }}
+                />
+              </label>
               <label className="checkbox-row" style={{ margin: 0 }}>
                 <input
                   type="checkbox"
@@ -801,11 +877,20 @@ export default function App() {
                 <article className="rec-card" key={g.id}>
                   {g.image_url ? <img className="catalog-photo" src={g.image_url} alt={g.name} /> : <GarmentIllustration garment={g} />}
                   <div className="rec-header">
-                    <div
-                      className="rec-color"
-                      style={{ background: g.color_hex }}
-                      title={g.color_hex}
-                    />
+                    {g.image_url ? (
+                      <img
+                        src={g.image_url}
+                        alt={g.name}
+                        className="rec-color"
+                        style={{ objectFit: "cover" }}
+                      />
+                    ) : (
+                      <div
+                        className="rec-color"
+                        style={{ background: g.color_hex }}
+                        title={g.color_hex}
+                      />
+                    )}
                     <div>
                       <strong>{g.name}</strong>
                       <div className="muted">

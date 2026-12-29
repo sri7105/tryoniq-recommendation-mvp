@@ -25,3 +25,7 @@ frontend/dist/
 
 # Local helper binaries
 yt-dlp/
+
+# Downloaded dataset archives and extracted CSVs
+*.zip
+myntra_data/

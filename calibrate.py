@@ -14,7 +14,7 @@ def inspect_photo(path: Path) -> dict:
     if len(faces) != 1:
         return {"photo": path.name, "quality_ok": False,
                 "errors": "; ".join(["no face" if not faces else "multiple faces"])}
-    errors, warnings = S.quality_gate(img, faces[0])
+    errors, warnings, _diag = S.quality_gate(img, faces[0])
     patches = S.skin_pixels(img, faces[0])
     if not patches:
         return {"photo": path.name, "quality_ok": not errors,

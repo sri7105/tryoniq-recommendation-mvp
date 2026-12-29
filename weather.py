@@ -44,12 +44,25 @@ def get_city_weather(city: str) -> Weather:
 
 
 def weather_allows(garment, weather: Weather) -> bool:
-    """Keep items with unknown fabric weight. Rain protection is not inferred."""
+    """Filter by fabric weight (gsm) when known, or source season/category/sleeve cues."""
     gsm = garment.fabric_weight_gsm
-    if gsm is None:
+    if gsm is not None:
+        if weather.temperature_c >= C.WEATHER_HOT_C:
+            return gsm <= C.WEATHER_HOT_MAX_GSM
+        if weather.temperature_c <= C.WEATHER_COOL_C:
+            return gsm >= C.WEATHER_COOL_MIN_GSM
         return True
+
+    season = (getattr(garment, "weather_season", None) or "").strip().lower()
+    cat = getattr(garment, "category", None)
+    cat_val = cat.value if hasattr(cat, "value") else str(cat or "").lower()
+    sleeve = getattr(garment, "sleeve_type", None)
+    sleeve_val = sleeve.value if hasattr(sleeve, "value") else str(sleeve or "").lower()
+
     if weather.temperature_c >= C.WEATHER_HOT_C:
-        return gsm <= C.WEATHER_HOT_MAX_GSM
-    if weather.temperature_c <= C.WEATHER_COOL_C:
-        return gsm >= C.WEATHER_COOL_MIN_GSM
+        if season == "winter" or cat_val == "outerwear":
+            return False
+    elif weather.temperature_c <= C.WEATHER_COOL_C:
+        if season == "summer" or sleeve_val == "sleeveless":
+            return False
     return True

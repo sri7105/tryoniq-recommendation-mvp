@@ -34,3 +34,35 @@ def test_color_score_ordering():
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"): f(); print("PASS", n)
+
+
+def test_face_shape_ratios():
+    from face_shape import (
+        CHIN,
+        FACE_LEFT,
+        FACE_RIGHT,
+        FOREHEAD_LEFT,
+        FOREHEAD_RIGHT,
+        FOREHEAD_TOP,
+        JAW_LEFT,
+        JAW_RIGHT,
+        classify_face_mesh,
+    )
+    from schemas import FaceShape
+
+    def make_pts(face_len, face_w, forehead_w, jaw_w):
+        pts = np.zeros((468, 2), dtype=float)
+        pts[FOREHEAD_TOP] = [200.0, 200.0 - face_len / 2]
+        pts[CHIN] = [200.0, 200.0 + face_len / 2]
+        pts[FACE_LEFT] = [200.0 - face_w / 2, 200.0]
+        pts[FACE_RIGHT] = [200.0 + face_w / 2, 200.0]
+        pts[FOREHEAD_LEFT] = [200.0 - forehead_w / 2, 160.0]
+        pts[FOREHEAD_RIGHT] = [200.0 + forehead_w / 2, 160.0]
+        pts[JAW_LEFT] = [200.0 - jaw_w / 2, 240.0]
+        pts[JAW_RIGHT] = [200.0 + jaw_w / 2, 240.0]
+        return pts
+
+    assert classify_face_mesh(make_pts(130, 100, 100, 72)).face_shape == FaceShape.HEART
+    assert classify_face_mesh(make_pts(105, 100, 95, 85)).face_shape == FaceShape.ROUND
+    assert classify_face_mesh(make_pts(115, 100, 95, 95)).face_shape == FaceShape.SQUARE
+    assert classify_face_mesh(make_pts(135, 100, 95, 86)).face_shape == FaceShape.OVAL

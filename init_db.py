@@ -20,12 +20,25 @@ def ensure_schema(target_engine: Engine | None = None) -> None:
             "product_url": "VARCHAR(500)",
             "brand": "VARCHAR(80)",
             "price_inr": "INTEGER",
+            "weather_season": "VARCHAR(32)",
         }
         missing = [(col, col_type) for col, col_type in additive.items() if col not in cols]
         if missing:
             with eng.begin() as conn:
                 for col, col_type in missing:
                     conn.execute(text(f"ALTER TABLE garments ADD COLUMN {col} {col_type}"))
+    if "user_profiles" in inspector.get_table_names():
+        ucols = {c["name"] for c in inspector.get_columns("user_profiles")}
+        u_additive = {
+            "face_shape": "VARCHAR(32)",
+            "face_shape_confidence": "FLOAT",
+            "face_ratios": "JSON",
+        }
+        u_missing = [(col, col_type) for col, col_type in u_additive.items() if col not in ucols]
+        if u_missing:
+            with eng.begin() as conn:
+                for col, col_type in u_missing:
+                    conn.execute(text(f"ALTER TABLE user_profiles ADD COLUMN {col} {col_type}"))
 
 
 def seed_database_catalog(db: Session, source: str = "curated_demo") -> int:

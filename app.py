@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from body_type import classify_measurements
 from database import engine, get_db
 from feedback import update_taste_vector
+from myntra_dataset_loader import load_myntra_styles_csv, parse_images_csv, persist_myntra_records
 from init_db import ensure_schema, seed_database_catalog
 from models import FeedbackEventORM, GarmentORM, TastePreferenceORM, UserProfileORM, utc_now
 from palettes import PALETTE_REVIEW_NOTICE, SEASON_MAP, SEASON_PALETTES, seasons_for_selection
@@ -156,7 +157,9 @@ def _serialize_profile(db: Session, profile: UserProfileORM) -> dict:
     effective_body_type = (
         (profile.body_type_override or profile.body_type) if profile.body_shape_enabled else None
     )
-    effective_face_shape = profile.face_shape_override if profile.face_shape_enabled else None
+    effective_face_shape = (
+        (profile.face_shape_override or profile.face_shape) if profile.face_shape_enabled else None
+    )
     return {
         "user_id": str(profile.id),
         "age_18_or_over_confirmed": profile.age_18_or_over_confirmed,
@@ -190,6 +193,9 @@ def _serialize_profile(db: Session, profile: UserProfileORM) -> dict:
             "effective_body_type": effective_body_type,
         },
         "face_shape": {
+            "face_shape": profile.face_shape,
+            "confidence": profile.face_shape_confidence,
+            "ratios": profile.face_ratios,
             "face_shape_override": profile.face_shape_override,
             "face_shape_enabled": profile.face_shape_enabled,
             "effective_face_shape": effective_face_shape,
@@ -241,6 +247,31 @@ def list_catalog(
         data["attribute_notes"] = row.attribute_notes
         items.append(data)
     return {"count": len(items), "items": items}
+
+
+@app.post("/catalog/import-myntra-csv")
+async def import_myntra_csv(
+    styles_csv: UploadFile = File(...),
+    images_csv: UploadFile | None = File(default=None),
+    limit: int = Query(default=200, ge=1, le=2000),
+    db: Session = Depends(get_db),
+):
+    """Import real apparel records from Myntra Fashion Product Dataset (styles.csv + optional images.csv)."""
+    styles_raw = await styles_csv.read()
+    if not styles_raw:
+        raise HTTPException(422, "styles.csv must be non-empty")
+    images_map: dict[str, str] = {}
+    if images_csv is not None:
+        images_raw = await images_csv.read()
+        if images_raw:
+            images_map = parse_images_csv(images_raw.decode("utf-8-sig", errors="replace"))
+    records, report = load_myntra_styles_csv(
+        styles_raw.decode("utf-8-sig", errors="replace"),
+        images_map=images_map,
+        limit=limit,
+    )
+    db_stats = persist_myntra_records(db, records) if records else {"inserted": 0, "updated": 0}
+    return {"report": report.to_dict(), "db": db_stats}
 
 
 @app.post("/consent")
@@ -386,6 +417,9 @@ async def analyze_skin(
         profile.skin_seasons = [[s, float(w)] for s, w in res.seasons]
         profile.skin_confidence = res.confidence
         profile.skin_confirmed = False
+        profile.face_shape = res.face_shape
+        profile.face_shape_confidence = res.face_shape_confidence
+        profile.face_ratios = res.face_ratios
         profile.updated_at = utc_now()
         db.commit()
 
@@ -465,8 +499,9 @@ def recommendations(request: RecommendationRequest, db: Session = Depends(get_db
         face_on = profile.face_shape_enabled if request.use_face_shape is None else request.use_face_shape
         if not face_on:
             face_shape_val = None
-        elif face_shape_val is None and profile.face_shape_override:
-            face_shape_val = FaceShape(profile.face_shape_override)
+        elif face_shape_val is None:
+            raw_fs = profile.face_shape_override or profile.face_shape
+            face_shape_val = FaceShape(raw_fs) if raw_fs else None
     else:
         if request.use_palette is False:
             seasons = None

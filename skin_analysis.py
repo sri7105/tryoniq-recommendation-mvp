@@ -7,6 +7,7 @@ import mediapipe as mp
 from skimage.color import rgb2lab, deltaE_ciede2000
 
 import config as C
+from face_shape import classify_face_mesh
 from palettes import SEASON_PALETTES, SEASON_MAP
 
 # FaceMesh landmark ids
@@ -30,6 +31,10 @@ class SkinResult:
     seasons: list = field(default_factory=list)     # [(season, score)] top 2
     confidence: float = 0.0
     needs_user_confirmation: bool = True
+    face_shape: str | None = None
+    face_shape_confidence: float | None = None
+    face_ratios: dict | None = None
+    diagnostics: dict | None = None
 
     def to_dict(self): return asdict(self)
 
@@ -42,27 +47,37 @@ def _landmarks(img_bgr):
 
 
 def quality_gate(img_bgr, pts):
-    """Return (errors, warnings). Errors = must retake."""
+    """Return (errors, warnings, diagnostics). Errors = must retake."""
     errors, warnings = [], []
     h, w = img_bgr.shape[:2]
-    face_w = np.linalg.norm(pts[FACE_RIGHT] - pts[FACE_LEFT])
-    if face_w / w < C.MIN_FACE_WIDTH_FRAC:
+    face_w = float(np.linalg.norm(pts[FACE_RIGHT] - pts[FACE_LEFT]))
+    face_width_frac = face_w / max(w, 1)
+    if face_width_frac < C.MIN_FACE_WIDTH_FRAC:
         errors.append("Face is too small. Move closer to the camera.")
     x0, y0 = np.maximum(pts.min(0).astype(int), 0)
     x1, y1 = pts.max(0).astype(int)
     crop = img_bgr[y0:y1, x0:x1]
     if crop.size == 0:
-        return ["Face is cut off. Keep your whole face in frame."], warnings
+        return ["Face is cut off. Keep your whole face in frame."], warnings, {
+            "face_width_frac": round(face_width_frac, 3)
+        }
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    resized = cv2.resize(gray, (C.BLUR_CROP_WIDTH, C.BLUR_CROP_WIDTH))
-    if cv2.Laplacian(resized, cv2.CV_64F).var() < C.MIN_BLUR_VAR:
-        errors.append("Photo is blurry. Hold steady and retake.")
-    # Avoid rejecting darker skin by a fixed face-box mean. Exposure distribution
-    # is checked later on sampled skin pixels instead.
+    resized = cv2.resize(gray, (C.BLUR_CROP_WIDTH, C.BLUR_CROP_WIDTH), interpolation=cv2.INTER_AREA)
+    blur_var = float(cv2.Laplacian(resized, cv2.CV_64F).var())
+    if blur_var < C.MIN_BLUR_VAR:
+        errors.append("Photo is too blurry. Hold steady and retake.")
+    elif blur_var < C.WARN_BLUR_VAR:
+        warnings.append("Photo looks slightly soft; sharper daylight photos give more reliable results.")
     mid = (pts[FACE_LEFT][0] + pts[FACE_RIGHT][0]) / 2
-    if abs(pts[NOSE_TIP][0] - mid) / max(face_w, 1) > C.MAX_YAW_RATIO:
+    yaw_ratio = float(abs(pts[NOSE_TIP][0] - mid) / max(face_w, 1))
+    if yaw_ratio > C.MAX_YAW_RATIO:
         errors.append("Face is turned sideways. Look straight at the camera.")
-    return errors, warnings
+    diag = {
+        "face_width_frac": round(face_width_frac, 3),
+        "blur_var": round(blur_var, 2),
+        "yaw_ratio": round(yaw_ratio, 3),
+    }
+    return errors, warnings, diag
 
 
 def gray_world(img_bgr):
@@ -143,15 +158,24 @@ def analyze(img_bgr) -> SkinResult:
     if len(faces) > 1:
         return SkinResult(False, ["Multiple faces detected. Upload a photo with only you."])
     pts = faces[0]
-    errors, warnings = quality_gate(img_bgr, pts)
-    if errors: return SkinResult(False, errors, warnings)
+    errors, warnings, diag = quality_gate(img_bgr, pts)
+    if errors:
+        return SkinResult(False, errors, warnings, diagnostics=diag)
 
     corrected, gain, wb_reliable = gray_world_non_skin(img_bgr, pts)
     if not wb_reliable:
         warnings.append("White balance could not be estimated from the background. Use daylight without colored lighting.")
     patches = skin_pixels(corrected, pts)
+    diag["patches_kept"] = len(patches)
+    diag["wb_reliable"] = wb_reliable
+    diag["wb_gain"] = round(float(gain), 3)
     if len(patches) < 2:
-        return SkinResult(False, ["Couldn't read enough skin. Remove glasses/hair from face and retake."], warnings)
+        return SkinResult(
+            False,
+            ["Couldn't read enough skin. Remove glasses/hair from face and retake."],
+            warnings,
+            diagnostics=diag,
+        )
 
     meds = np.array([np.median(p, axis=0) for p in patches])   # per-patch median
     skin_l = np.concatenate([p[:, 0] for p in patches])
@@ -172,9 +196,30 @@ def analyze(img_bgr) -> SkinResult:
         warnings.append("Lighting looks strongly coloured (e.g. yellow bulbs). Retake in daylight for best accuracy.")
     conf = round(float(0.2 + 0.8 * margin) * agree * wb, 2)
 
+    face_res = classify_face_mesh(pts)
     seasons = sorted(SEASON_MAP[(undertone, depth)], key=lambda s: -s[1])[:2]
-    return SkinResult(True, [], warnings, float(L), float(a), float(b), float(hue), float(ita),
-                      undertone, depth, seasons, conf, needs_user_confirmation=conf < 0.75)
+    return SkinResult(
+        True,
+        [],
+        warnings,
+        float(L),
+        float(a),
+        float(b),
+        float(hue),
+        float(ita),
+        undertone,
+        depth,
+        seasons,
+        conf,
+        needs_user_confirmation=conf < 0.75,
+        face_shape=face_res.face_shape.value,
+        face_shape_confidence=face_res.confidence,
+        face_ratios={
+            "length_to_width": face_res.length_to_width,
+            "jaw_to_forehead": face_res.jaw_to_forehead,
+        },
+        diagnostics=diag,
+    )
 
 
 # ---------- Garment scoring ----------

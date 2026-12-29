@@ -44,6 +44,7 @@ class GarmentORM(Base):
     neckline: Mapped[str] = mapped_column(String(32), nullable=False)
     sleeve_type: Mapped[str] = mapped_column(String(32), nullable=False)
     fabric_weight_gsm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    weather_season: Mapped[str | None] = mapped_column(String(32), nullable=True)
     occasions: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     product_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -67,6 +68,7 @@ class GarmentORM(Base):
                 "neckline": self.neckline,
                 "sleeve_type": self.sleeve_type,
                 "fabric_weight_gsm": self.fabric_weight_gsm,
+                "weather_season": self.weather_season,
                 "occasions": set(self.occasions or []),
                 "image_url": self.image_url,
                 "product_url": self.product_url,
@@ -112,6 +114,9 @@ class UserProfileORM(Base):
     undertone_override: Mapped[str | None] = mapped_column(String(32), nullable=True)
     depth_override: Mapped[str | None] = mapped_column(String(32), nullable=True)
     season_override: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    face_shape: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    face_shape_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    face_ratios: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     face_shape_override: Mapped[str | None] = mapped_column(String(32), nullable=True)
     face_shape_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
